@@ -128,11 +128,39 @@ router.options("/:id", (req, res) => {
 });
 
 
-// read ALL
+
 router.get("/", async (req, res) => {
 
-    const pokemons = await Pokemon.find({}, '-type');
+    const {type, search, page, limit} = req.query;
 
+    const filter = {};
+
+    // type search
+    if (type) {
+        filter.type = type;
+    }
+
+    // name search
+    if (search) {
+        filter.name = {$regex: search, $options: "i"};
+    }
+
+    let query = Pokemon.find(filter, "-pokedexDescription");
+
+    // pagination
+    if (page && limit) {
+
+        const pageNumber = parseInt(page);
+        const limitNumber = parseInt(limit);
+
+        const skip = (pageNumber - 1) * limitNumber;
+
+        query = query.skip(skip).limit(limitNumber);
+    }
+
+    const pokemons = await query;
+
+    // If no Pokémon were found, return a 404 response
     if (pokemons.length === 0) {
         res.status(404).json({message: "Collection not found."});
     } else {
@@ -253,7 +281,7 @@ router.delete("/:id", async (req, res) => {
         const deletedPokemon = await Pokemon.findByIdAndDelete(pokemonId);
 
         if (deletedPokemon) {
-            res.status(204).json({message: "Pokemon deleted successfully"});
+            res.status(204).json();
         } else {
             res.status(404).send();
         }
